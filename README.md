@@ -8,6 +8,8 @@
 
 Powered by **Cloudflare Workers**, **Workers AI (Meta Llama 3.1 8B & Stable Diffusion XL)**, and **Cloudflare Pages**.
 
+![GreetPrompt Live Studio](./docs/preview.jpg)
+
 ---
 
 ## 🌟 Highlights & Capabilities
@@ -25,6 +27,65 @@ Powered by **Cloudflare Workers**, **Workers AI (Meta Llama 3.1 8B & Stable Diff
 ---
 
 ## 🏗️ Project Architecture
+
+```mermaid
+flowchart LR
+    U["User / WhatsApp Browser"]
+
+    subgraph Pages["Cloudflare Pages (greetprompt.com)"]
+        SPA["React + Vite PWA (sw.js, SEO prerender)"]
+        FnApi["Pages Function (/api/*)"]
+        FnCard["Pages Function (/card/*)"]
+    end
+
+    subgraph Worker["Cloudflare Worker (Hono API)"]
+        Presets["GET /api/presets & /api/health"]
+        AiMsg["POST /api/ai/message"]
+        AiPrompt["POST /api/ai/prompt-suggest"]
+        Gen["POST /api/generate"]
+        Img["GET /api/images/:key"]
+        CardS["GET /card/s/:state (stateless)"]
+        CardId["GET /card/:id (persisted)"]
+        Svg["SVG Compositor (textOverlay.ts)"]
+    end
+
+    subgraph AI["Workers AI Binding (env.AI)"]
+        Llama31["Llama 3.1 8B Instruct"]
+        Llama32["Llama 3.2 3B Instruct"]
+        Sdxl["SDXL Lightning (4-step) / Base 1.0 (HD)"]
+    end
+
+    subgraph Store["Storage Layer (storage.ts)"]
+        Cache["In-Memory Cache (active fallback, 100-item cap)"]
+        R2["Optional R2 Bucket (WISHES_BUCKET, unbound)"]
+    end
+
+    U --> SPA
+    SPA -->|"/api/*"| FnApi
+    U -->|"Shared card link"| FnCard
+    FnApi --> Presets
+    FnApi --> AiMsg
+    FnApi --> AiPrompt
+    FnApi --> Gen
+    FnApi --> Img
+    FnCard --> CardS
+    FnCard --> CardId
+
+    AiMsg --> Llama31
+    AiPrompt --> Llama32
+    Gen -->|"custom prompt"| Sdxl
+    Gen --> Svg
+    CardS -->|"decode URL state"| Svg
+    CardId -->|"read or re-render"| Svg
+    CardId --> Cache
+    CardId -.-> R2
+    Gen --> Cache
+    Gen -.-> R2
+    Img --> Cache
+    Img -.-> R2
+    CardS -.->|"CTA deep link"| SPA
+    CardId -.->|"CTA deep link"| SPA
+```
 
 ```
 greetprompt/
